@@ -1,11 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { FILTERS, applyFilter, toCss } from './filters.js';
+import { FILTERS, applyFilter, toCss } from './filters';
+import type { Filter } from './filters';
 
 const STICKERS = ['💗', '⭐', '🎀', '🌸', '🫧', '🧸', '✨', '🍓', '♡', '😽'];
 
-function cameraErrorMessage(error) {
+type Mode = 'single' | 'strip';
+
+interface Shot {
+  id: string;
+  src: string;
+  created: Date;
+  strip?: boolean;
+}
+
+function getContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('This browser cannot draw photos.');
+  return ctx;
+}
+
+function cameraErrorMessage(error: unknown): string {
   if (!navigator.mediaDevices) return 'The camera only works on a secure page. Open the booth over https or on localhost.';
-  switch (error.name) {
+  switch (error instanceof DOMException ? error.name : '') {
     case 'NotAllowedError': return 'Camera access is needed. Allow camera permissions in your browser, then refresh.';
     case 'NotFoundError': return 'No camera found. Plug one in or try another device, then refresh.';
     case 'NotReadableError': return 'Your camera is busy. Close other apps that are using it, then refresh.';
@@ -14,16 +30,16 @@ function cameraErrorMessage(error) {
 }
 
 export default function App() {
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState(FILTERS[0]);
+  const [filter, setFilter] = useState<Filter>(FILTERS[0]);
   const [sticker, setSticker] = useState('🎀');
-  const [shots, setShots] = useState([]);
-  const [countdown, setCountdown] = useState(null);
+  const [shots, setShots] = useState<Shot[]>([]);
+  const [countdown, setCountdown] = useState<number | '♡' | null>(null);
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState('single');
+  const [mode, setMode] = useState<Mode>('single');
 
   useEffect(() => {
     let active = true;
@@ -38,8 +54,10 @@ export default function App() {
           return;
         }
         streamRef.current = stream;
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+        const video = videoRef.current;
+        if (!video) return;
+        video.srcObject = stream;
+        await video.play();
         setReady(true);
       } catch (err) {
         if (active) setError(cameraErrorMessage(err));
@@ -52,7 +70,7 @@ export default function App() {
     };
   }, []);
 
-  function captureFrame() {
+  function captureFrame(): string | null {
     const video = videoRef.current;
     if (!video || video.readyState < 2) return null;
     const canvas = document.createElement('canvas');
@@ -61,7 +79,7 @@ export default function App() {
     const height = Math.round((width * 3) / 4);
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext('2d');
+    const ctx = getContext(canvas);
     ctx.save();
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
@@ -80,7 +98,7 @@ export default function App() {
     return canvas.toDataURL('image/png');
   }
 
-  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
   async function runCountdown() {
     for (let n = 3; n > 0; n--) {
       setCountdown(n);
@@ -103,7 +121,7 @@ export default function App() {
   async function takeStrip() {
     if (!ready || busy) return;
     setBusy(true);
-    const strip = [];
+    const strip: string[] = [];
     for (let i = 0; i < 4; i++) {
       await runCountdown();
       const photo = captureFrame();
@@ -111,7 +129,7 @@ export default function App() {
       if (i < 3) await wait(450);
     }
     if (strip.length) {
-      const images = await Promise.all(strip.map(src => new Promise(resolve => {
+      const images = await Promise.all(strip.map(src => new Promise<HTMLImageElement>(resolve => {
         const img = new Image();
         img.onload = () => resolve(img);
         img.src = src;
@@ -121,7 +139,7 @@ export default function App() {
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height * images.length + 36 * (images.length + 1);
-      const ctx = canvas.getContext('2d');
+      const ctx = getContext(canvas);
       ctx.fillStyle = '#fff9fd';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       images.forEach((img, i) => {
@@ -144,7 +162,7 @@ export default function App() {
     setBusy(false);
   }
 
-  function download(photo) {
+  function download(photo: Shot) {
     const link = document.createElement('a');
     link.href = photo.src;
     link.download = `squishin-snapshot-${photo.id}.png`;

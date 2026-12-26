@@ -1,7 +1,14 @@
 // Each filter is a list of steps. The live preview uses them as a CSS filter, and
 // saved photos apply the same maths to the pixels, because Safari does not support
 // `ctx.filter` on a canvas.
-export const FILTERS = [
+type FilterStep = [type: 'brightness' | 'contrast' | 'saturate' | 'sepia' | 'hue-rotate', amount: number];
+
+export interface Filter {
+  name: string;
+  steps: FilterStep[];
+}
+
+export const FILTERS: Filter[] = [
   { name: 'Original', steps: [] },
   { name: 'Rosy', steps: [['saturate', 1.25], ['sepia', 0.12], ['hue-rotate', 315]] },
   { name: 'Dreamy', steps: [['brightness', 1.12], ['saturate', 0.82], ['contrast', 0.92]] },
@@ -10,14 +17,14 @@ export const FILTERS = [
   { name: 'Cool', steps: [['hue-rotate', 18], ['saturate', 0.9], ['brightness', 1.05]] },
 ];
 
-export function toCss(filter) {
+export function toCss(filter: Filter): string {
   return filter.steps
     .map(([type, amount]) => `${type}(${amount}${type === 'hue-rotate' ? 'deg' : ''})`)
     .join(' ') || 'none';
 }
 
 // Colour matrices from the CSS Filter Effects spec: three rows of [r, g, b, offset].
-function toMatrix([type, a]) {
+function toMatrix([type, a]: FilterStep): number[] {
   switch (type) {
     case 'brightness':
       return [a, 0, 0, 0, 0, a, 0, 0, 0, 0, a, 0];
@@ -48,12 +55,10 @@ function toMatrix([type, a]) {
         0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072, 0,
       ];
     }
-    default:
-      throw new Error(`Unknown filter step: ${type}`);
   }
 }
 
-export function applyFilter(ctx, filter) {
+export function applyFilter(ctx: CanvasRenderingContext2D, filter: Filter): void {
   if (!filter.steps.length) return;
   const image = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
   const { data } = image; // clamped to 0-255 after every step, as browsers do

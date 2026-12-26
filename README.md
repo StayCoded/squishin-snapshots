@@ -1,6 +1,6 @@
 # Squishin Snapshots
 
-A Y2K-inspired kawaii browser photo booth built with React and Vite.
+A Y2K-inspired kawaii browser photo booth built with React, TypeScript and Vite.
 
 ## Run it
 
@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open the address it prints and allow camera access. `npm run build` makes a production build in `dist`, and `npm run preview` serves it.
+Open the address it prints and allow camera access. `npm run typecheck` checks the types, `npm run build` checks them and makes a production build in `dist`, and `npm run preview` serves it.
 
 ## Camera
 
