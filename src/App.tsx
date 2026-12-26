@@ -34,6 +34,10 @@ interface OverlayItem {
 }
 interface Shot { id: string; src: string; created: Date; strip?: boolean; }
 
+// crypto.randomUUID is missing on plain http pages, where the camera message still has to show.
+let lastId = 0;
+function newId() { return `${Date.now()}-${++lastId}`; }
+
 function getContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('This browser cannot draw photos.');
@@ -55,9 +59,10 @@ function drawBorder(ctx: CanvasRenderingContext2D, style: BorderStyle) {
     ctx.strokeStyle = style === 'pink' ? '#f4a9ce' : '#c5b2ed';
     ctx.lineWidth = Math.max(12, w * 0.025);
     ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+    const inset = ctx.lineWidth;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = Math.max(3, w * 0.006);
-    ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, w - ctx.lineWidth * 2, h - ctx.lineWidth * 2);
+    ctx.strokeRect(inset + ctx.lineWidth / 2, inset + ctx.lineWidth / 2, w - inset * 2 - ctx.lineWidth, h - inset * 2 - ctx.lineWidth);
   } else if (style === 'dotted') {
     ctx.strokeStyle = '#f09bc7';
     ctx.lineWidth = Math.max(5, w * 0.012);
@@ -81,11 +86,11 @@ function drawBorder(ctx: CanvasRenderingContext2D, style: BorderStyle) {
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = Math.max(20, w * 0.045);
     ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
-    ctx.fillStyle = '#fff';
-    const hole = w * 0.025;
+    ctx.fillStyle = '#d3aecb';
+    const band = ctx.lineWidth, hole = w * 0.025, holeHeight = w * 0.018;
     for (let x = w * 0.08; x < w * 0.95; x += w * 0.12) {
-      ctx.fillRect(x, h * 0.012, hole, h * 0.018);
-      ctx.fillRect(x, h * 0.97, hole, h * 0.018);
+      ctx.fillRect(x, (band - holeHeight) / 2, hole, holeHeight);
+      ctx.fillRect(x, h - (band + holeHeight) / 2, hole, holeHeight);
     }
   }
   ctx.restore();
@@ -118,6 +123,8 @@ export default function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const viewfinderRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLCanvasElement>(null);
+  const overlaysRef = useRef<OverlayItem[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<Filter>(FILTERS[0]);
@@ -167,7 +174,7 @@ export default function App() {
     }
     setOverlays(items => items.some(item => item.kind === 'timestamp') ? items : [
       ...items,
-      { id: crypto.randomUUID(), kind: 'timestamp', content: new Date().toLocaleString(), x: 76, y: 91, size: 2.5, font: FONTS[0].value, color: '#ffffff' },
+      { id: newId(), kind: 'timestamp', content: new Date().toLocaleString(), x: 76, y: 91, size: 2.5, font: FONTS[0].value, color: '#ffffff' },
     ]);
   }, [showTimestamp]);
 
@@ -175,8 +182,20 @@ export default function App() {
     setOverlays(items => items.map(item => item.kind === 'timestamp' ? { ...item, content: clock.toLocaleString() } : item));
   }, [clock]);
 
+  // A photo is taken after the countdown, so it reads the overlays as they are by then.
+  useEffect(() => { overlaysRef.current = overlays; }, [overlays]);
+
+  // The preview frame uses the same drawing code as saved photos.
+  useEffect(() => {
+    const canvas = frameRef.current;
+    if (!canvas) return;
+    const ctx = getContext(canvas);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawBorder(ctx, border);
+  }, [border]);
+
   function addSticker(content: string) {
-    const item: OverlayItem = { id: crypto.randomUUID(), kind: 'sticker', content, x: 50, y: 50, size: 8, font: FONTS[0].value, color: '#ffffff' };
+    const item: OverlayItem = { id: newId(), kind: 'sticker', content, x: 50, y: 50, size: 8, font: FONTS[0].value, color: '#ffffff' };
     setOverlays(items => [...items, item]);
     setSelectedId(item.id);
   }
@@ -184,7 +203,7 @@ export default function App() {
     if (!selectedId) return;
     setOverlays(items => items.map(item => item.id === selectedId ? { ...item, ...patch } : item));
   }
-  function moveOverlay(event: PointerEvent<HTMLDivElement>) {
+  function moveOverlay(event: PointerEvent<HTMLElement>) {
     if (!draggingId || !viewfinderRef.current) return;
     const rect = viewfinderRef.current.getBoundingClientRect();
     const x = Math.max(2, Math.min(98, ((event.clientX - rect.left) / rect.width) * 100));
@@ -203,7 +222,8 @@ export default function App() {
     ctx.drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2, width, height, 0, 0, width, height);
     ctx.restore();
     applyFilter(ctx, filter);
-    drawOverlays(ctx, overlays);
+    const takenAt = new Date().toLocaleString();
+    drawOverlays(ctx, overlaysRef.current.map(item => item.kind === 'timestamp' ? { ...item, content: takenAt } : item));
     drawBorder(ctx, border);
     return canvas.toDataURL('image/png');
   }
@@ -216,7 +236,7 @@ export default function App() {
     if (!ready || busy) return;
     setBusy(true); await runCountdown();
     const photo = captureFrame();
-    if (photo) setShots(current => [{ id: crypto.randomUUID(), src: photo, created: new Date() }, ...current]);
+    if (photo) setShots(current => [{ id: newId(), src: photo, created: new Date() }, ...current]);
     setBusy(false);
   }
   async function takeStrip() {
@@ -249,7 +269,7 @@ export default function App() {
       });
       ctx.fillStyle = '#d77eae'; ctx.font = '24px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('✿ SQUISHIN SNAPSHOTS ✿', width / 2, canvas.height - 12);
-      setShots(current => [{ id: crypto.randomUUID(), src: canvas.toDataURL('image/png'), created: new Date(), strip: true }, ...current]);
+      setShots(current => [{ id: newId(), src: canvas.toDataURL('image/png'), created: new Date(), strip: true }, ...current]);
     }
     setBusy(false);
   }
@@ -279,21 +299,21 @@ export default function App() {
       <section className="booth-layout">
         <div className="camera-card">
           <div className="card-heading"><span>LIVE VIEWFINDER</span><span className="live-dot">● LIVE</span></div>
-          <div ref={viewfinderRef} className={`viewfinder ${borderClass(border)}`}
+          <div ref={viewfinderRef} className="viewfinder"
             onPointerMove={moveOverlay} onPointerUp={handlePointerEnd} onPointerCancel={handlePointerEnd}>
             <video ref={videoRef} autoPlay playsInline muted className={ready ? 'visible' : ''} style={{ filter: toCss(filter) }} />
             {!ready && <div className="camera-placeholder"><span>📸</span><p>{error || 'Waking up the camera…'}</p></div>}
             {countdown !== null && <div className="countdown">{countdown}</div>}
             {overlays.map(item => (
               <button key={item.id} type="button" className={`canvas-overlay ${item.kind} ${selectedId === item.id ? 'selected' : ''}`}
-                style={{ left: `${item.x}%`, top: `${item.y}%`, fontSize: `clamp(12px, ${item.size * 0.65}vw, ${item.size * 7}px)`, color: item.color, fontFamily: item.font }}
+                style={{ left: `${item.x}%`, top: `${item.y}%`, fontSize: `${item.size}cqw`, color: item.color, fontFamily: item.font }}
                 onPointerDown={event => handleOverlayPointerDown(event, item.id)}
                 onPointerMove={moveOverlay} onPointerUp={handlePointerEnd} onPointerCancel={handlePointerEnd}
                 onClick={() => setSelectedId(item.id)} aria-label={item.kind === 'sticker' ? `Move sticker ${item.content}` : 'Move date and time'}>
                 {item.content}
               </button>
             ))}
-            {border !== 'none' && <div className={`viewfinder-frame ${borderClass(border)}`} aria-hidden="true" />}
+            <canvas ref={frameRef} className="viewfinder-frame" width={1280} height={960} aria-hidden="true" />
           </div>
           <div className="capture-actions">
             <button className="capture-button" onClick={takePhoto} disabled={!ready || busy}>◎ <span>Take photo</span></button>
