@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { PointerEvent } from 'react';
 import { FILTERS, applyFilter, toCss } from './filters';
 import type { Filter } from './filters';
 
@@ -183,7 +184,7 @@ export default function App() {
     if (!selectedId) return;
     setOverlays(items => items.map(item => item.id === selectedId ? { ...item, ...patch } : item));
   }
-  function moveOverlay(event: React.PointerEvent<HTMLDivElement>) {
+  function moveOverlay(event: PointerEvent<HTMLDivElement>) {
     if (!draggingId || !viewfinderRef.current) return;
     const rect = viewfinderRef.current.getBoundingClientRect();
     const x = Math.max(2, Math.min(98, ((event.clientX - rect.left) / rect.width) * 100));
@@ -256,7 +257,7 @@ export default function App() {
     const link = document.createElement('a');
     link.href = photo.src; link.download = `squishin-snapshot-${photo.id}.png`; link.click();
   }
-  function handleOverlayPointerDown(event: React.PointerEvent<HTMLButtonElement>, id: string) {
+  function handleOverlayPointerDown(event: PointerEvent<HTMLButtonElement>, id: string) {
     event.preventDefault(); event.stopPropagation();
     setSelectedId(id); setDraggingId(id);
     event.currentTarget.setPointerCapture(event.pointerId);
