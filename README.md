@@ -13,6 +13,10 @@ npm run dev
 
 Open the address it prints and allow camera access. `npm run typecheck` checks the types, `npm run build` checks them and makes a production build in `dist`, and `npm run preview` serves it.
 
+## Put it online
+
+Every push to `main` is built and published to GitHub Pages at https://staycoded.github.io/squishin-snapshots/. Pull requests are only built, to check that nothing is broken. This needs Settings > Pages > Source set to "GitHub Actions".
+
 ## Camera
 
 Browsers only allow the camera on `https://` pages or on `localhost`, so opening the dev server from a phone by its network address will not work without https.
