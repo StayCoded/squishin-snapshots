@@ -1,0 +1,67 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap');
+
+:root{font-family:'DM Sans',sans-serif;color:#59475a;background:#fff8fc;font-synthesis:none;text-rendering:optimizeLegibility}
+*{box-sizing:border-box}
+body{margin:0;min-width:320px;background:radial-gradient(ellipse at 12% 5%,#ffe4f1 0,transparent 32%),radial-gradient(ellipse at 92% 18%,#e9e3ff 0,transparent 30%),#fff9fc}
+button{font:inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.app-shell{max-width:1180px;margin:auto;padding:30px 34px 22px}
+.topbar{display:flex;align-items:center;gap:15px;border-bottom:1px solid #f0dce9;padding-bottom:20px}
+.brand-mark{width:48px;height:48px;border-radius:16px;background:linear-gradient(145deg,#ffc8e3,#d9caff);display:grid;place-items:center;color:white;font-size:30px;box-shadow:0 5px 14px #e7b9d4}
+.eyebrow{font-size:9px;letter-spacing:2px;font-weight:800;color:#b17da2;margin:0 0 5px}
+h1,h2,p{margin-top:0}
+h1{font:900 27px Nunito,sans-serif;letter-spacing:-1px;margin:0;color:#654b67}
+h1 span,.intro span,.gallery-heading h2 span{color:#df86b7}
+.sparkle{margin-left:auto;color:#c29bd2;font-size:28px}
+.intro{text-align:center;padding:27px 0 25px}
+.intro p{font:800 21px Nunito,sans-serif;margin-bottom:5px;color:#795a7a}
+.intro small{font-size:12px;color:#a48da4}
+.booth-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(310px,.85fr);gap:20px;align-items:stretch}
+.camera-card,.controls-card{background:#fff;border:1px solid #f1dce9;border-radius:22px;padding:17px;box-shadow:0 10px 35px #d7b4cc24}
+.card-heading{display:flex;justify-content:space-between;font-size:9px;letter-spacing:1.6px;font-weight:800;color:#ad8aa6;padding:1px 3px 12px}
+.live-dot{color:#d77fae}.live-dot:first-letter{font-size:8px}
+.viewfinder{position:relative;aspect-ratio:4/3;background:linear-gradient(135deg,#f5e5f2,#e7e2f8);border-radius:14px;overflow:hidden;border:5px solid #fff3fa;outline:1px solid #f2dce9}
+.viewfinder video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:none}
+.viewfinder video.visible{display:block}
+.camera-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#a78ca9;text-align:center;padding:20px}
+.camera-placeholder span{font-size:45px}.camera-placeholder p{font-size:12px;max-width:260px;margin:10px 0 0}
+.countdown{position:absolute;inset:0;display:grid;place-items:center;font:900 100px Nunito;color:white;text-shadow:0 4px 20px #9b5c8b88;background:#9b5c8b22}
+.viewfinder-sticker{position:absolute;top:8%;left:50%;transform:translateX(-50%);font-size:clamp(32px,6vw,58px);filter:drop-shadow(0 2px 4px #774b6b55)}
+.viewfinder-date{position:absolute;bottom:10px;right:12px;color:white;font-size:10px;text-shadow:0 1px 4px #333}
+.capture-actions{display:flex;gap:10px;margin-top:15px}
+.capture-actions button{border:0;border-radius:12px;padding:12px 15px;font-weight:800;font-size:12px;flex:1}
+.capture-button{background:linear-gradient(110deg,#ee9bc8,#c4a9ee);color:white;box-shadow:0 5px 12px #d7a4cf55}
+.strip-button{background:#f8eaf4;color:#a66e99}
+.helper-text{text-align:center;color:#b79ab1;font-size:10px;margin:12px 0 0}
+.controls-card{display:flex;flex-direction:column;gap:18px}
+.control-section h2{font:800 13px Nunito,sans-serif;color:#745b75;margin:0 0 11px}
+.control-section h2 span{color:#d58ab6;font-size:10px;letter-spacing:1px;margin-right:6px}
+.filter-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.filter-option{border:1px solid #f1e1ed;background:#fffafd;border-radius:10px;padding:8px 3px;color:#9b8298;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.filter-option.selected,.sticker-option.selected{border-color:#d995bd;background:#fff0f8;color:#b36598;box-shadow:0 0 0 2px #f9e0ef}
+.filter-swatch{font-size:21px;color:#e69ac5;display:block}
+.sticker-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.sticker-option{border:1px solid #f1e1ed;background:#fffafd;border-radius:10px;min-height:42px;font-size:22px}
+.timestamp-toggle{display:flex;align-items:center;gap:8px;width:fit-content;margin-top:12px;font-size:12px;color:#745b75;cursor:pointer}
+.timestamp-toggle input{width:16px;height:16px;margin:0;accent-color:#d77fae;cursor:inherit}
+.timestamp-toggle:has(input:disabled){opacity:.5;cursor:not-allowed}
+.mode-switch{display:flex;background:#f9eff6;border-radius:10px;padding:3px}
+.mode-switch button{border:0;background:transparent;border-radius:8px;flex:1;padding:8px 4px;font-size:10px;color:#a68ba0}
+.mode-switch button.active{background:white;color:#b36c9c;box-shadow:0 2px 6px #d7b8ce55;font-weight:800}
+.mode-section p{font-size:10px;color:#b39bad;margin:8px 0 0}
+.big-snap{margin-top:auto;border:0;border-radius:13px;padding:14px;background:linear-gradient(110deg,#e991c1,#bba7ed);color:white;font:900 14px Nunito,sans-serif;box-shadow:0 6px 15px #d6a4d355}
+.gallery-section{margin-top:35px}
+.gallery-heading{display:flex;align-items:end;justify-content:space-between;margin-bottom:13px}
+.gallery-heading h2{font:900 22px Nunito,sans-serif;margin:0;color:#684f6a}
+.photo-count{font-size:10px;color:#b08eaa;padding-bottom:4px}
+.empty-gallery{border:1px dashed #e8cadd;background:#fffafd;border-radius:17px;text-align:center;padding:28px 10px;color:#ad91aa}
+.empty-gallery span{font-size:28px}.empty-gallery p{font-size:12px;margin:8px 0 3px}.empty-gallery small{font-size:10px;color:#c0a9bd}
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:13px}
+.photo-item{background:white;padding:8px;border:1px solid #f0dce9;border-radius:13px;box-shadow:0 5px 15px #d8b9ce22}
+.photo-item img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
+.photo-item.strip img{object-fit:contain;background:#fbeff7}
+.photo-meta{display:flex;justify-content:space-between;align-items:center;padding:8px 2px 1px;font-size:8px;letter-spacing:1px;color:#b18ba8;font-weight:800}
+.photo-meta button{border:0;border-radius:7px;background:#f9eaf4;color:#a86e98;padding:6px 9px;font-size:10px;font-weight:700;letter-spacing:0}
+footer{text-align:center;padding:35px 0 4px;color:#b69bb2;font-size:10px}footer span{color:#d58bb7}
+@media(max-width:760px){.app-shell{padding:20px 14px}.booth-layout{grid-template-columns:1fr}.controls-card{gap:20px}.intro{padding:22px 0}.sparkle{font-size:22px}}
+@media(max-width:390px){h1{font-size:22px}.capture-actions button{padding:11px 7px;font-size:11px}.filter-grid{gap:5px}}
