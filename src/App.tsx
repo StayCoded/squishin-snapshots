@@ -36,6 +36,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<Filter>(FILTERS[0]);
   const [sticker, setSticker] = useState('🎀');
+  const [showTimestamp, setShowTimestamp] = useState(true);
   const [shots, setShots] = useState<Shot[]>([]);
   const [countdown, setCountdown] = useState<number | '♡' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -91,10 +92,12 @@ export default function App() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(sticker, canvas.width / 2, canvas.height * 0.18);
-    ctx.fillStyle = 'rgba(255,255,255,.88)';
-    ctx.font = `${Math.round(canvas.width * 0.025)}px sans-serif`;
-    ctx.textAlign = 'right';
-    ctx.fillText(new Date().toLocaleString(), canvas.width - 18, canvas.height - 20);
+    if (showTimestamp) {
+      ctx.fillStyle = 'rgba(255,255,255,.88)';
+      ctx.font = `${Math.round(canvas.width * 0.025)}px sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillText(new Date().toLocaleString(), canvas.width - 18, canvas.height - 20);
+    }
     return canvas.toDataURL('image/png');
   }
 
@@ -190,7 +193,7 @@ export default function App() {
             {!ready && <div className="camera-placeholder"><span>📸</span><p>{error || 'Waking up the camera…'}</p></div>}
             {countdown !== null && <div className="countdown">{countdown}</div>}
             <div className="viewfinder-sticker">{sticker}</div>
-            <div className="viewfinder-date">{new Date().toLocaleDateString()}</div>
+            {showTimestamp && <div className="viewfinder-date">{new Date().toLocaleDateString()}</div>}
           </div>
           <div className="capture-actions">
             <button className="capture-button" onClick={takePhoto} disabled={!ready || busy}>◎ <span>Take photo</span></button>
@@ -213,6 +216,10 @@ export default function App() {
             <div className="sticker-grid">
               {STICKERS.map(item => <button key={item} disabled={busy} onClick={() => setSticker(item)} className={sticker === item ? 'sticker-option selected' : 'sticker-option'}>{item}</button>)}
             </div>
+            <label className="timestamp-toggle">
+              <input type="checkbox" checked={showTimestamp} disabled={busy} onChange={event => setShowTimestamp(event.target.checked)} />
+              Show date and time
+            </label>
           </div>
           <div className="control-section mode-section">
             <h2><span>03</span> Photo mode</h2>
