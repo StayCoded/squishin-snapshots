@@ -25,3 +25,9 @@ Browsers only allow the camera on `https://` pages or on `localhost`, so opening
 
 - Photos stay in the browser session and are never uploaded. Refreshing the page clears them, so save the ones you like.
 - GIFs, draggable stickers and saved galleries are not included yet.
+
+## Squish Together (multiplayer beta)
+
+See [the setup and two-device testing guide](docs/squish-together-setup.md).
+Multiplayer is opt-in and remains disabled until Supabase is configured;
+solo photography requires no backend.
