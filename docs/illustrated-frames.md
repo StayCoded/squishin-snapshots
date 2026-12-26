@@ -1,9 +1,10 @@
 # Illustrated photo strip frames
 
 The booth has three illustrated collections: Hong Kong café, Kawaii and Classic retro.
-Selecting an illustrated frame switches to four-shot mode. The viewfinder remains
-a normal mirror camera for arranging stickers and the timestamp; the strip preview
-shows the crop inside the next photo opening. After four captures, the gallery
+Selecting an illustrated frame switches to four-shot mode. The live mirror viewfinder uses the aspect ratio and artwork of the next photo
+opening. Stickers and the timestamp are placed within a clear safe area derived
+from its alpha mask, after the camera crop. The strip preview uses the same
+composition, so the saved photo does not crop away overlays. After four captures, the gallery
 contains one downloadable PNG with all four photos and the original artwork.
 
 Simple borders and single-photo mode remain available. Selecting Single snap
@@ -34,5 +35,11 @@ returns to the simple per-photo border.
   and a 2×2 kawaii layout. Move a sticker or timestamp and change the filter.
 - Capture four poses. Confirm photos fill the individual openings in sequence
   without covering the surrounding art.
+- Drag a large timestamp and stickers to each edge of a rounded opening. Check
+  that they stay visible in the live viewfinder and each saved shot.
+- Simulate a failed frame image request, restore it, and select the same frame
+  again. Confirm that it loads.
+- Verify the pudding openings have no cloudy haze, the Squishy friends openings
+  have no pale edge debris, and Strawberry milk has no unused side margins.
 - Save the resulting gallery image and check the downloaded PNG.
 - Switch back to a simple border and capture both a single photo and a strip.
