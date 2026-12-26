@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
+import { FILTERS, applyFilter, toCss } from './filters.js';
 
-const FILTERS = [
-  { name: 'Original', value: 'none' },
-  { name: 'Rosy', value: 'saturate(1.25) sepia(.12) hue-rotate(315deg)' },
-  { name: 'Dreamy', value: 'brightness(1.12) saturate(.82) contrast(.92)' },
-  { name: 'Bubblegum', value: 'saturate(1.5) hue-rotate(325deg)' },
-  { name: 'Vintage', value: 'sepia(.28) contrast(.92) saturate(.8)' },
-  { name: 'Cool', value: 'hue-rotate(18deg) saturate(.9) brightness(1.05)' },
-];
 const STICKERS = ['💗', '⭐', '🎀', '🌸', '🫧', '🧸', '✨', '🍓', '♡', '😽'];
+
+function cameraErrorMessage(error) {
+  if (!navigator.mediaDevices) return 'The camera only works on a secure page. Open the booth over https or on localhost.';
+  switch (error.name) {
+    case 'NotAllowedError': return 'Camera access is needed. Allow camera permissions in your browser, then refresh.';
+    case 'NotFoundError': return 'No camera found. Plug one in or try another device, then refresh.';
+    case 'NotReadableError': return 'Your camera is busy. Close other apps that are using it, then refresh.';
+    default: return 'The camera could not start. Refresh to try again.';
+  }
+}
 
 export default function App() {
   const videoRef = useRef(null);
@@ -38,8 +41,8 @@ export default function App() {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
         setReady(true);
-      } catch {
-        setError('Camera access is needed. Allow camera permissions in your browser, then refresh.');
+      } catch (err) {
+        if (active) setError(cameraErrorMessage(err));
       }
     }
     startCamera();
@@ -53,16 +56,19 @@ export default function App() {
     const video = videoRef.current;
     if (!video || video.readyState < 2) return null;
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth || 960;
-    canvas.height = video.videoHeight || 720;
+    // Crop to the same centred 4:3 area that the viewfinder shows.
+    const width = Math.round(Math.min(video.videoWidth, (video.videoHeight * 4) / 3));
+    const height = Math.round((width * 3) / 4);
+    canvas.width = width;
+    canvas.height = height;
     const ctx = canvas.getContext('2d');
     ctx.save();
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
-    ctx.filter = filter.value;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2, width, height, 0, 0, width, height);
     ctx.restore();
-    ctx.filter = 'none';
+    applyFilter(ctx, filter);
+    ctx.fillStyle = '#59475a';
     ctx.font = `${Math.round(canvas.width * 0.13)}px serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -111,7 +117,7 @@ export default function App() {
         img.src = src;
       })));
       const width = 640;
-      const height = 820;
+      const height = 480;
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height * images.length + 36 * (images.length + 1);
@@ -162,7 +168,7 @@ export default function App() {
         <div className="camera-card">
           <div className="card-heading"><span>LIVE VIEWFINDER</span><span className="live-dot">● LIVE</span></div>
           <div className="viewfinder">
-            <video ref={videoRef} autoPlay playsInline muted className={ready ? 'visible' : ''} />
+            <video ref={videoRef} autoPlay playsInline muted className={ready ? 'visible' : ''} style={{ filter: toCss(filter) }} />
             {!ready && <div className="camera-placeholder"><span>📸</span><p>{error || 'Waking up the camera…'}</p></div>}
             {countdown !== null && <div className="countdown">{countdown}</div>}
             <div className="viewfinder-sticker">{sticker}</div>
@@ -179,15 +185,15 @@ export default function App() {
           <div className="control-section">
             <h2><span>01</span> Choose your vibe</h2>
             <div className="filter-grid">
-              {FILTERS.map(item => <button key={item.name} onClick={() => setFilter(item)} className={filter.name === item.name ? 'filter-option selected' : 'filter-option'}>
-                <span className="filter-swatch" style={{ filter: item.value }}>✿</span>{item.name}
+              {FILTERS.map(item => <button key={item.name} disabled={busy} onClick={() => setFilter(item)} className={filter.name === item.name ? 'filter-option selected' : 'filter-option'}>
+                <span className="filter-swatch" style={{ filter: toCss(item) }}>✿</span>{item.name}
               </button>)}
             </div>
           </div>
           <div className="control-section">
             <h2><span>02</span> Add a little something</h2>
             <div className="sticker-grid">
-              {STICKERS.map(item => <button key={item} onClick={() => setSticker(item)} className={sticker === item ? 'sticker-option selected' : 'sticker-option'}>{item}</button>)}
+              {STICKERS.map(item => <button key={item} disabled={busy} onClick={() => setSticker(item)} className={sticker === item ? 'sticker-option selected' : 'sticker-option'}>{item}</button>)}
             </div>
           </div>
           <div className="control-section mode-section">
@@ -205,7 +211,7 @@ export default function App() {
       <section className="gallery-section">
         <div className="gallery-heading"><div><p className="eyebrow">THE MEMORY BOX</p><h2>Your snapshots <span>♡</span></h2></div><span className="photo-count">{shots.length} {shots.length === 1 ? 'memory' : 'memories'}</span></div>
         {shots.length === 0 ? <div className="empty-gallery"><span>૮ ˶ᵔ ᵕ ᵔ˶ ა</span><p>Your cutest moments will show up here.</p><small>Go on… take your first snap!</small></div> :
-          <div className="photo-grid">{shots.map(photo => <article className="photo-item" key={photo.id}><img src={photo.src} alt="Your photo booth snapshot" /><div className="photo-meta"><span>{photo.strip ? '4-SHOT STRIP' : 'SINGLE SNAP'}</span><button onClick={() => download(photo)}>↓ Save</button></div></article>)}</div>}
+          <div className="photo-grid">{shots.map(photo => <article className={photo.strip ? 'photo-item strip' : 'photo-item'} key={photo.id}><img src={photo.src} alt="Your photo booth snapshot" /><div className="photo-meta"><span>{photo.strip ? '4-SHOT STRIP' : 'SINGLE SNAP'}</span><button onClick={() => download(photo)}>↓ Save</button></div></article>)}</div>}
       </section>
       <footer>Made with a little sparkle <span>✧</span> Squishin Snapshots</footer>
     </main>

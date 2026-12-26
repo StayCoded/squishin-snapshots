@@ -56,6 +56,7 @@ h1 span,.intro span,.gallery-heading h2 span{color:#df86b7}
 .photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:13px}
 .photo-item{background:white;padding:8px;border:1px solid #f0dce9;border-radius:13px;box-shadow:0 5px 15px #d8b9ce22}
 .photo-item img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
+.photo-item.strip img{object-fit:contain;background:#fbeff7}
 .photo-meta{display:flex;justify-content:space-between;align-items:center;padding:8px 2px 1px;font-size:8px;letter-spacing:1px;color:#b18ba8;font-weight:800}
 .photo-meta button{border:0;border-radius:7px;background:#f9eaf4;color:#a86e98;padding:6px 9px;font-size:10px;font-weight:700;letter-spacing:0}
 footer{text-align:center;padding:35px 0 4px;color:#b69bb2;font-size:10px}footer span{color:#d58bb7}
