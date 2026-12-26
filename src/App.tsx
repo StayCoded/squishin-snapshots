@@ -2,23 +2,42 @@ import { useEffect, useRef, useState } from 'react';
 import { FILTERS, applyFilter, toCss } from './filters';
 import type { Filter } from './filters';
 
-const STICKERS = ['💗', '⭐', '🎀', '🌸', '🫧', '🧸', '✨', '🍓', '♡', '😽'];
-
+const STICKERS = ['💗', '⭐', '🎀', '🌸', '🫧', '🧸', '✨', '🍓', '♡', '😽', '🪽', '🍒', '🐰', '☁️', '💎', '🦋', '🌷', '🍡', '💌', '🌙'];
+const FONTS = [
+  { name: 'Cute', value: '"Nunito", sans-serif' },
+  { name: 'Handwritten', value: '"Comic Sans MS", cursive' },
+  { name: 'Serif', value: 'Georgia, serif' },
+  { name: 'Typewriter', value: '"Courier New", monospace' },
+  { name: 'Elegant', value: '"DM Sans", sans-serif' },
+];
+const BORDERS = [
+  { name: 'No frame', value: 'none' },
+  { name: 'Baby pink', value: 'pink' },
+  { name: 'Lavender', value: 'lavender' },
+  { name: 'Dotted', value: 'dotted' },
+  { name: 'Hearts', value: 'hearts' },
+  { name: 'Film', value: 'film' },
+] as const;
+type BorderStyle = typeof BORDERS[number]['value'];
 type Mode = 'single' | 'strip';
-
-interface Shot {
+type OverlayKind = 'sticker' | 'timestamp' | 'text';
+interface OverlayItem {
   id: string;
-  src: string;
-  created: Date;
-  strip?: boolean;
+  kind: OverlayKind;
+  content: string;
+  x: number;
+  y: number;
+  size: number;
+  font: string;
+  color: string;
 }
+interface Shot { id: string; src: string; created: Date; strip?: boolean; }
 
 function getContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('This browser cannot draw photos.');
   return ctx;
 }
-
 function cameraErrorMessage(error: unknown): string {
   if (!navigator.mediaDevices) return 'The camera only works on a secure page. Open the booth over https or on localhost.';
   switch (error instanceof DOMException ? error.name : '') {
@@ -28,20 +47,94 @@ function cameraErrorMessage(error: unknown): string {
     default: return 'The camera could not start. Refresh to try again.';
   }
 }
+function drawBorder(ctx: CanvasRenderingContext2D, style: BorderStyle) {
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  ctx.save();
+  if (style === 'pink' || style === 'lavender') {
+    ctx.strokeStyle = style === 'pink' ? '#f4a9ce' : '#c5b2ed';
+    ctx.lineWidth = Math.max(12, w * 0.025);
+    ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(3, w * 0.006);
+    ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, w - ctx.lineWidth * 2, h - ctx.lineWidth * 2);
+  } else if (style === 'dotted') {
+    ctx.strokeStyle = '#f09bc7';
+    ctx.lineWidth = Math.max(5, w * 0.012);
+    ctx.setLineDash([w * 0.018, w * 0.018]);
+    ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, w - ctx.lineWidth * 2, h - ctx.lineWidth * 2);
+  } else if (style === 'hearts') {
+    ctx.strokeStyle = '#e99bc4';
+    ctx.lineWidth = Math.max(7, w * 0.014);
+    ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+    ctx.font = `${Math.round(w * 0.045)}px serif`;
+    ctx.fillStyle = '#e58bb9';
+    ctx.textAlign = 'left';
+    ctx.fillText('♡', w * 0.035, h * 0.09);
+    ctx.textAlign = 'right';
+    ctx.fillText('♡', w * 0.965, h * 0.09);
+    ctx.textAlign = 'left';
+    ctx.fillText('♡', w * 0.035, h * 0.97);
+    ctx.textAlign = 'right';
+    ctx.fillText('♡', w * 0.965, h * 0.97);
+  } else if (style === 'film') {
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = Math.max(20, w * 0.045);
+    ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+    ctx.fillStyle = '#fff';
+    const hole = w * 0.025;
+    for (let x = w * 0.08; x < w * 0.95; x += w * 0.12) {
+      ctx.fillRect(x, h * 0.012, hole, h * 0.018);
+      ctx.fillRect(x, h * 0.97, hole, h * 0.018);
+    }
+  }
+  ctx.restore();
+}
+function drawOverlays(ctx: CanvasRenderingContext2D, overlays: OverlayItem[]) {
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  overlays.forEach(item => {
+    const x = (item.x / 100) * w, y = (item.y / 100) * h;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (item.kind === 'sticker') {
+      ctx.font = `${Math.round(item.size * w / 100)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      ctx.shadowColor = '#68445b66';
+      ctx.shadowBlur = w * 0.008;
+    } else {
+      ctx.font = `700 ${Math.round(item.size * w / 100)}px ${item.font}`;
+      ctx.fillStyle = item.color;
+      ctx.shadowColor = '#513b4b88';
+      ctx.shadowBlur = w * 0.006;
+      ctx.fillText(item.content, x, y);
+    }
+    if (item.kind === 'sticker') ctx.fillText(item.content, x, y);
+    ctx.restore();
+  });
+}
+function borderClass(style: BorderStyle) { return style === 'none' ? '' : `frame-${style}`; }
 
 export default function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const viewfinderRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<Filter>(FILTERS[0]);
-  const [sticker, setSticker] = useState('🎀');
+  const [overlays, setOverlays] = useState<OverlayItem[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showTimestamp, setShowTimestamp] = useState(true);
+  const [border, setBorder] = useState<BorderStyle>('pink');
   const [shots, setShots] = useState<Shot[]>([]);
   const [countdown, setCountdown] = useState<number | '♡' | null>(null);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<Mode>('single');
+  const [clock, setClock] = useState(() => new Date());
+  const [draggingId, setDraggingId] = useState<string | null>(null);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   useEffect(() => {
     let active = true;
     async function startCamera() {
@@ -50,19 +143,14 @@ export default function App() {
           video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
           audio: false,
         });
-        if (!active) {
-          stream.getTracks().forEach(track => track.stop());
-          return;
-        }
+        if (!active) { stream.getTracks().forEach(track => track.stop()); return; }
         streamRef.current = stream;
         const video = videoRef.current;
         if (!video) return;
         video.srcObject = stream;
         await video.play();
         setReady(true);
-      } catch (err) {
-        if (active) setError(cameraErrorMessage(err));
-      }
+      } catch (err) { if (active) setError(cameraErrorMessage(err)); }
     }
     startCamera();
     return () => {
@@ -71,56 +159,65 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!showTimestamp) {
+      setOverlays(items => items.filter(item => item.kind !== 'timestamp'));
+      return;
+    }
+    setOverlays(items => items.some(item => item.kind === 'timestamp') ? items : [
+      ...items,
+      { id: crypto.randomUUID(), kind: 'timestamp', content: new Date().toLocaleString(), x: 76, y: 91, size: 2.5, font: FONTS[0].value, color: '#ffffff' },
+    ]);
+  }, [showTimestamp]);
+
+  useEffect(() => {
+    setOverlays(items => items.map(item => item.kind === 'timestamp' ? { ...item, content: clock.toLocaleString() } : item));
+  }, [clock]);
+
+  function addSticker(content: string) {
+    const item: OverlayItem = { id: crypto.randomUUID(), kind: 'sticker', content, x: 50, y: 50, size: 8, font: FONTS[0].value, color: '#ffffff' };
+    setOverlays(items => [...items, item]);
+    setSelectedId(item.id);
+  }
+  function updateSelected(patch: Partial<OverlayItem>) {
+    if (!selectedId) return;
+    setOverlays(items => items.map(item => item.id === selectedId ? { ...item, ...patch } : item));
+  }
+  function moveOverlay(event: React.PointerEvent<HTMLDivElement>) {
+    if (!draggingId || !viewfinderRef.current) return;
+    const rect = viewfinderRef.current.getBoundingClientRect();
+    const x = Math.max(2, Math.min(98, ((event.clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(2, Math.min(98, ((event.clientY - rect.top) / rect.height) * 100));
+    setOverlays(items => items.map(item => item.id === draggingId ? { ...item, x, y } : item));
+  }
   function captureFrame(): string | null {
     const video = videoRef.current;
     if (!video || video.readyState < 2) return null;
     const canvas = document.createElement('canvas');
-    // Crop to the same centred 4:3 area that the viewfinder shows.
     const width = Math.round(Math.min(video.videoWidth, (video.videoHeight * 4) / 3));
     const height = Math.round((width * 3) / 4);
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = width; canvas.height = height;
     const ctx = getContext(canvas);
-    ctx.save();
-    ctx.translate(canvas.width, 0);
-    ctx.scale(-1, 1);
+    ctx.save(); ctx.translate(canvas.width, 0); ctx.scale(-1, 1);
     ctx.drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2, width, height, 0, 0, width, height);
     ctx.restore();
     applyFilter(ctx, filter);
-    ctx.fillStyle = '#59475a';
-    ctx.font = `${Math.round(canvas.width * 0.13)}px serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(sticker, canvas.width / 2, canvas.height * 0.18);
-    if (showTimestamp) {
-      ctx.fillStyle = 'rgba(255,255,255,.88)';
-      ctx.font = `${Math.round(canvas.width * 0.025)}px sans-serif`;
-      ctx.textAlign = 'right';
-      ctx.fillText(new Date().toLocaleString(), canvas.width - 18, canvas.height - 20);
-    }
+    drawOverlays(ctx, overlays);
+    drawBorder(ctx, border);
     return canvas.toDataURL('image/png');
   }
-
   const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
   async function runCountdown() {
-    for (let n = 3; n > 0; n--) {
-      setCountdown(n);
-      await wait(700);
-    }
-    setCountdown('♡');
-    await wait(250);
-    setCountdown(null);
+    for (let n = 3; n > 0; n--) { setCountdown(n); await wait(700); }
+    setCountdown('♡'); await wait(250); setCountdown(null);
   }
-
   async function takePhoto() {
     if (!ready || busy) return;
-    setBusy(true);
-    await runCountdown();
+    setBusy(true); await runCountdown();
     const photo = captureFrame();
     if (photo) setShots(current => [{ id: crypto.randomUUID(), src: photo, created: new Date() }, ...current]);
     setBusy(false);
   }
-
   async function takeStrip() {
     if (!ready || busy) return;
     setBusy(true);
@@ -132,46 +229,41 @@ export default function App() {
       if (i < 3) await wait(450);
     }
     if (strip.length) {
-      const images = await Promise.all(strip.map(src => new Promise<HTMLImageElement>(resolve => {
+      const images = await Promise.all(strip.map(src => new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Could not prepare the photo strip.'));
         img.src = src;
       })));
-      const width = 640;
-      const height = 480;
+      const width = 640, height = 480;
       const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height * images.length + 36 * (images.length + 1);
+      canvas.width = width; canvas.height = height * images.length + 36 * (images.length + 1);
       const ctx = getContext(canvas);
-      ctx.fillStyle = '#fff9fd';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#fff9fd'; ctx.fillRect(0, 0, canvas.width, canvas.height);
       images.forEach((img, i) => {
-        const scale = Math.max(width / img.width, height / img.height);
-        const w = img.width * scale;
-        const h = img.height * scale;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 36 + i * (height + 36), width, height);
-        ctx.clip();
-        ctx.drawImage(img, (width - w) / 2, 36 + i * (height + 36) + (height - h) / 2, w, h);
-        ctx.restore();
+        const scale = Math.min(width / img.width, height / img.height);
+        const w = img.width * scale, h = img.height * scale;
+        const y = 36 + i * (height + 36);
+        ctx.drawImage(img, (width - w) / 2, y + (height - h) / 2, w, h);
       });
-      ctx.fillStyle = '#d77eae';
-      ctx.font = '24px sans-serif';
-      ctx.textAlign = 'center';
+      ctx.fillStyle = '#d77eae'; ctx.font = '24px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('✿ SQUISHIN SNAPSHOTS ✿', width / 2, canvas.height - 12);
       setShots(current => [{ id: crypto.randomUUID(), src: canvas.toDataURL('image/png'), created: new Date(), strip: true }, ...current]);
     }
     setBusy(false);
   }
-
   function download(photo: Shot) {
     const link = document.createElement('a');
-    link.href = photo.src;
-    link.download = `squishin-snapshot-${photo.id}.png`;
-    link.click();
+    link.href = photo.src; link.download = `squishin-snapshot-${photo.id}.png`; link.click();
   }
+  function handleOverlayPointerDown(event: React.PointerEvent<HTMLButtonElement>, id: string) {
+    event.preventDefault(); event.stopPropagation();
+    setSelectedId(id); setDraggingId(id);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function handlePointerEnd() { setDraggingId(null); }
 
+  const selected = overlays.find(item => item.id === selectedId) ?? null;
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -179,21 +271,28 @@ export default function App() {
         <div><p className="eyebrow">YOUR LITTLE CORNER OF CUTE</p><h1>Squishin <span>Snapshots</span></h1></div>
         <div className="sparkle">✧ ˚</div>
       </header>
-
       <section className="intro">
         <p>Strike a pose, make a memory <span>♡</span></p>
         <small>A tiny Y2K-inspired photo booth for your big main-character moments.</small>
       </section>
-
       <section className="booth-layout">
         <div className="camera-card">
           <div className="card-heading"><span>LIVE VIEWFINDER</span><span className="live-dot">● LIVE</span></div>
-          <div className="viewfinder">
+          <div ref={viewfinderRef} className={`viewfinder ${borderClass(border)}`}
+            onPointerMove={moveOverlay} onPointerUp={handlePointerEnd} onPointerCancel={handlePointerEnd}>
             <video ref={videoRef} autoPlay playsInline muted className={ready ? 'visible' : ''} style={{ filter: toCss(filter) }} />
             {!ready && <div className="camera-placeholder"><span>📸</span><p>{error || 'Waking up the camera…'}</p></div>}
             {countdown !== null && <div className="countdown">{countdown}</div>}
-            <div className="viewfinder-sticker">{sticker}</div>
-            {showTimestamp && <div className="viewfinder-date">{new Date().toLocaleDateString()}</div>}
+            {overlays.map(item => (
+              <button key={item.id} type="button" className={`canvas-overlay ${item.kind} ${selectedId === item.id ? 'selected' : ''}`}
+                style={{ left: `${item.x}%`, top: `${item.y}%`, fontSize: `clamp(12px, ${item.size * 0.65}vw, ${item.size * 7}px)`, color: item.color, fontFamily: item.font }}
+                onPointerDown={event => handleOverlayPointerDown(event, item.id)}
+                onPointerMove={moveOverlay} onPointerUp={handlePointerEnd} onPointerCancel={handlePointerEnd}
+                onClick={() => setSelectedId(item.id)} aria-label={item.kind === 'sticker' ? `Move sticker ${item.content}` : 'Move date and time'}>
+                {item.content}
+              </button>
+            ))}
+            {border !== 'none' && <div className={`viewfinder-frame ${borderClass(border)}`} aria-hidden="true" />}
           </div>
           <div className="capture-actions">
             <button className="capture-button" onClick={takePhoto} disabled={!ready || busy}>◎ <span>Take photo</span></button>
@@ -201,7 +300,6 @@ export default function App() {
           </div>
           <p className="helper-text">♡ Your photos stay in this browser session.</p>
         </div>
-
         <aside className="controls-card">
           <div className="control-section">
             <h2><span>01</span> Choose your vibe</h2>
@@ -212,17 +310,43 @@ export default function App() {
             </div>
           </div>
           <div className="control-section">
-            <h2><span>02</span> Add a little something</h2>
+            <h2><span>02</span> Add your stickers</h2>
+            <p className="section-hint">Tap an emoji to add it, then drag it around your photo ♡</p>
             <div className="sticker-grid">
-              {STICKERS.map(item => <button key={item} disabled={busy} onClick={() => setSticker(item)} className={sticker === item ? 'sticker-option selected' : 'sticker-option'}>{item}</button>)}
+              {STICKERS.map(item => <button key={item} disabled={busy} onClick={() => addSticker(item)} className="sticker-option">{item}</button>)}
             </div>
+            <div className="editor-panel">
+              <div className="editor-heading">Selected overlay {selected ? '✧' : '—'}</div>
+              {selected ? <>
+                <label className="range-label">Size <input type="range" min="2" max={selected.kind === 'sticker' ? 16 : 6} step=".5" value={selected.size} onChange={event => updateSelected({ size: Number(event.target.value) })} /></label>
+                {selected.kind !== 'sticker' && <>
+                  <label className="field-label">Font
+                    <select value={selected.font} onChange={event => updateSelected({ font: event.target.value })}>{FONTS.map(font => <option key={font.name} value={font.value}>{font.name}</option>)}</select>
+                  </label>
+                  <label className="field-label">Colour <input type="color" value={selected.color} onChange={event => updateSelected({ color: event.target.value })} /></label>
+                </>}
+                <button className="remove-overlay" disabled={selected.kind === 'timestamp'} onClick={() => { setOverlays(items => items.filter(item => item.id !== selected.id)); setSelectedId(null); }}>Remove selected</button>
+              </> : <small>Choose an overlay in the viewfinder to resize or edit it.</small>}
+            </div>
+          </div>
+          <div className="control-section">
+            <h2><span>03</span> Date & time</h2>
             <label className="timestamp-toggle">
               <input type="checkbox" checked={showTimestamp} disabled={busy} onChange={event => setShowTimestamp(event.target.checked)} />
               Show date and time
             </label>
+            <p className="section-hint">Drag the date in the viewfinder. Select it to change its font, size and colour.</p>
+          </div>
+          <div className="control-section">
+            <h2><span>04</span> Pick a frame</h2>
+            <div className="border-grid">
+              {BORDERS.map(item => <button key={item.value} disabled={busy} onClick={() => setBorder(item.value)} className={border === item.value ? 'border-option selected' : 'border-option'}>
+                <span className={`border-swatch ${borderClass(item.value)}`}>✿</span>{item.name}
+              </button>)}
+            </div>
           </div>
           <div className="control-section mode-section">
-            <h2><span>03</span> Photo mode</h2>
+            <h2><span>05</span> Photo mode</h2>
             <div className="mode-switch">
               <button className={mode === 'single' ? 'active' : ''} onClick={() => setMode('single')}>Single snap</button>
               <button className={mode === 'strip' ? 'active' : ''} onClick={() => setMode('strip')}>Photo strip</button>
@@ -232,7 +356,6 @@ export default function App() {
           <button className="big-snap" disabled={!ready || busy} onClick={mode === 'single' ? takePhoto : takeStrip}>{busy ? 'Getting ready…' : 'Let’s squish & snap! ♡'}</button>
         </aside>
       </section>
-
       <section className="gallery-section">
         <div className="gallery-heading"><div><p className="eyebrow">THE MEMORY BOX</p><h2>Your snapshots <span>♡</span></h2></div><span className="photo-count">{shots.length} {shots.length === 1 ? 'memory' : 'memories'}</span></div>
         {shots.length === 0 ? <div className="empty-gallery"><span>૮ ˶ᵔ ᵕ ᵔ˶ ა</span><p>Your cutest moments will show up here.</p><small>Go on… take your first snap!</small></div> :
