@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { FILTERS, applyFilter, toCss } from './filters';
 import type { Filter } from './filters';
+import { FRAME_CATEGORIES, ILLUSTRATED_FRAMES, prepareFrame, renderIllustratedStrip } from './illustratedFrames';
+import type { IllustratedFrame, PreparedFrame } from './illustratedFrames';
 
 const STICKERS = ['💗', '⭐', '🎀', '🌸', '🫧', '🧸', '✨', '🍓', '♡', '😽', '🪽', '🍒', '🐰', '☁️', '💎', '🦋', '🌷', '🍡', '💌', '🌙'];
 const FONTS = [
@@ -125,6 +127,8 @@ export default function App() {
   const viewfinderRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLCanvasElement>(null);
   const overlaysRef = useRef<OverlayItem[]>([]);
+  const stripPreviewRef = useRef<HTMLCanvasElement>(null);
+  const stripPhotosRef = useRef<HTMLCanvasElement[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<Filter>(FILTERS[0]);
@@ -132,6 +136,10 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showTimestamp, setShowTimestamp] = useState(true);
   const [border, setBorder] = useState<BorderStyle>('pink');
+  const [illustrated, setIllustrated] = useState<IllustratedFrame | null>(null);
+  const [preparedFrame, setPreparedFrame] = useState<PreparedFrame | null>(null);
+  const [captureError, setCaptureError] = useState('');
+  const [stripCount, setStripCount] = useState(0);
   const [shots, setShots] = useState<Shot[]>([]);
   const [countdown, setCountdown] = useState<number | '♡' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -191,8 +199,33 @@ export default function App() {
     if (!canvas) return;
     const ctx = getContext(canvas);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    drawBorder(ctx, border);
-  }, [border]);
+    if (!illustrated) drawBorder(ctx, border);
+  }, [border, illustrated]);
+
+  useEffect(() => {
+    let active = true;
+    setPreparedFrame(null);
+    stripPhotosRef.current = [];
+    setStripCount(0);
+    if (illustrated) {
+      prepareFrame(illustrated).then(frame => { if (active) setPreparedFrame(frame); }).catch(() => {
+        if (active) setCaptureError('This frame could not load. Please try another frame.');
+      });
+    }
+    return () => { active = false; };
+  }, [illustrated]);
+
+  function chooseIllustrated(frame: IllustratedFrame) {
+    setCaptureError('');
+    setIllustrated(frame);
+    setMode('strip');
+  }
+
+  function chooseSimpleBorder(style: BorderStyle) {
+    setIllustrated(null);
+    setBorder(style);
+    setCaptureError('');
+  }
 
   function addSticker(content: string) {
     const item: OverlayItem = { id: newId(), kind: 'sticker', content, x: 50, y: 50, size: 8, font: FONTS[0].value, color: '#ffffff' };
@@ -210,38 +243,89 @@ export default function App() {
     const y = Math.max(2, Math.min(98, ((event.clientY - rect.top) / rect.height) * 100));
     setOverlays(items => items.map(item => item.id === draggingId ? { ...item, x, y } : item));
   }
-  function captureFrame(): string | null {
+  function captureCanvas(preview = false): HTMLCanvasElement | null {
     const video = videoRef.current;
     if (!video || video.readyState < 2) return null;
     const canvas = document.createElement('canvas');
-    const width = Math.round(Math.min(video.videoWidth, (video.videoHeight * 4) / 3));
+    const cropWidth = Math.round(Math.min(video.videoWidth, (video.videoHeight * 4) / 3));
+    const cropHeight = Math.round((cropWidth * 3) / 4);
+    const width = preview ? Math.min(320, cropWidth) : cropWidth;
     const height = Math.round((width * 3) / 4);
     canvas.width = width; canvas.height = height;
     const ctx = getContext(canvas);
     ctx.save(); ctx.translate(canvas.width, 0); ctx.scale(-1, 1);
-    ctx.drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2, width, height, 0, 0, width, height);
+    ctx.drawImage(video, (video.videoWidth - cropWidth) / 2, (video.videoHeight - cropHeight) / 2, cropWidth, cropHeight, 0, 0, width, height);
     ctx.restore();
     applyFilter(ctx, filter);
     const takenAt = new Date().toLocaleString();
     drawOverlays(ctx, overlaysRef.current.map(item => item.kind === 'timestamp' ? { ...item, content: takenAt } : item));
-    drawBorder(ctx, border);
-    return canvas.toDataURL('image/png');
+    if (!illustrated) drawBorder(ctx, border);
+    return canvas;
   }
+  function captureFrame(): string | null {
+    return captureCanvas()?.toDataURL('image/png') ?? null;
+  }
+
+  // Preview the exact illustrated layout, including completed shots and the
+  // next live pose. Capture uses the same compositor at full resolution.
+  useEffect(() => {
+    if (!preparedFrame || preparedFrame.definition.id !== illustrated?.id) return;
+    function updatePreview() {
+      const canvas = stripPreviewRef.current;
+      if (!canvas || !preparedFrame) return;
+      const photos = busy ? [...stripPhotosRef.current] : [];
+      if (photos.length < 4 && ready) {
+        const live = captureCanvas(true);
+        if (live) photos.push(live);
+      }
+      renderIllustratedStrip(canvas, preparedFrame, photos);
+    }
+    updatePreview();
+    const timer = window.setInterval(updatePreview, 300);
+    return () => window.clearInterval(timer);
+  }, [preparedFrame, illustrated, ready, filter, busy]);
+
   const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
   async function runCountdown() {
     for (let n = 3; n > 0; n--) { setCountdown(n); await wait(700); }
     setCountdown('♡'); await wait(250); setCountdown(null);
   }
   async function takePhoto() {
-    if (!ready || busy) return;
+    if (!ready || busy || illustrated) return;
     setBusy(true); await runCountdown();
     const photo = captureFrame();
     if (photo) setShots(current => [{ id: newId(), src: photo, created: new Date() }, ...current]);
     setBusy(false);
   }
   async function takeStrip() {
-    if (!ready || busy) return;
+    if (!ready || busy || (illustrated && preparedFrame?.definition.id !== illustrated.id)) return;
+    setCaptureError('');
     setBusy(true);
+    if (illustrated && preparedFrame) {
+      stripPhotosRef.current = [];
+      setStripCount(0);
+      try {
+        for (let i = 0; i < 4; i++) {
+          await runCountdown();
+          const photo = captureCanvas();
+          if (!photo) throw new Error('The camera stopped during the strip. Please try again.');
+          stripPhotosRef.current.push(photo);
+          setStripCount(i + 1);
+          if (i < 3) await wait(450);
+        }
+        const canvas = document.createElement('canvas');
+        renderIllustratedStrip(canvas, preparedFrame, stripPhotosRef.current);
+        setShots(current => [{ id: newId(), src: canvas.toDataURL('image/png'), created: new Date(), strip: true }, ...current]);
+      } catch (error) {
+        setCaptureError(error instanceof Error ? error.message : 'Could not capture the illustrated strip.');
+      } finally {
+        setCountdown(null);
+        stripPhotosRef.current = [];
+        setBusy(false);
+        setStripCount(0);
+      }
+      return;
+    }
     const strip: string[] = [];
     for (let i = 0; i < 4; i++) {
       await runCountdown();
@@ -316,9 +400,15 @@ export default function App() {
             <canvas ref={frameRef} className="viewfinder-frame" width={1280} height={960} aria-hidden="true" />
           </div>
           <div className="capture-actions">
-            <button className="capture-button" onClick={takePhoto} disabled={!ready || busy}>◎ <span>Take photo</span></button>
-            <button className="strip-button" onClick={takeStrip} disabled={!ready || busy}>▤ <span>4-shot strip</span></button>
+            <button className="capture-button" onClick={takePhoto} disabled={!ready || busy || !!illustrated}>◎ <span>Take photo</span></button>
+            <button className="strip-button" onClick={takeStrip} disabled={!ready || busy || (!!illustrated && preparedFrame?.definition.id !== illustrated.id)}>▤ <span>4-shot strip</span></button>
           </div>
+          {captureError && <p className="capture-error" role="alert">{captureError}</p>}
+          {illustrated && <section className="illustrated-preview" aria-label="Illustrated strip preview">
+            <h3>{illustrated.name}</h3>
+            <p>{busy ? `Captured ${stripCount} of 4 shots` : "Live preview of the first photo opening — four poses, four individual frames."}</p>
+            {preparedFrame?.definition.id === illustrated.id ? <canvas ref={stripPreviewRef} aria-label="Live photo strip preview" /> : <img src={illustrated.src} alt={illustrated.name} />}
+          </section>}
           <p className="helper-text">♡ Your photos stay in this browser session.</p>
         </div>
         <aside className="controls-card">
@@ -361,20 +451,29 @@ export default function App() {
           <div className="control-section">
             <h2><span>04</span> Pick a frame</h2>
             <div className="border-grid">
-              {BORDERS.map(item => <button key={item.value} disabled={busy} onClick={() => setBorder(item.value)} className={border === item.value ? 'border-option selected' : 'border-option'}>
+              {BORDERS.map(item => <button key={item.value} disabled={busy} onClick={() => chooseSimpleBorder(item.value)} aria-pressed={!illustrated && border === item.value} className={!illustrated && border === item.value ? 'border-option selected' : 'border-option'}>
                 <span className={`border-swatch ${borderClass(item.value)}`}>✿</span>{item.name}
               </button>)}
             </div>
+            <p className="section-hint" style={{ marginTop: 10 }}>Illustrated designs automatically switch to four-shot mode.</p>
+            {FRAME_CATEGORIES.map(category => <div key={category}>
+              <h3 className="frame-category">{category}</h3>
+              <div className="illustrated-grid">
+                {ILLUSTRATED_FRAMES.filter(frame => frame.category === category).map(frame => <button key={frame.id} disabled={busy} onClick={() => chooseIllustrated(frame)} aria-pressed={illustrated?.id === frame.id} className={`border-option illustrated-option ${illustrated?.id === frame.id ? "selected" : ""}`}>
+                  <img src={frame.src} alt="" loading="lazy" />{frame.name}
+                </button>)}
+              </div>
+            </div>)}
           </div>
           <div className="control-section mode-section">
             <h2><span>05</span> Photo mode</h2>
             <div className="mode-switch">
-              <button className={mode === 'single' ? 'active' : ''} onClick={() => setMode('single')}>Single snap</button>
-              <button className={mode === 'strip' ? 'active' : ''} onClick={() => setMode('strip')}>Photo strip</button>
+              <button className={mode === 'single' ? 'active' : ''} disabled={busy} onClick={() => { setMode('single'); setIllustrated(null); setCaptureError(''); }}>Single snap</button>
+              <button className={mode === 'strip' ? 'active' : ''} disabled={busy} onClick={() => setMode('strip')}>Photo strip</button>
             </div>
             <p>{mode === 'single' ? 'One perfect moment, just for you.' : 'Four silly poses in one keepsake strip.'}</p>
           </div>
-          <button className="big-snap" disabled={!ready || busy} onClick={mode === 'single' ? takePhoto : takeStrip}>{busy ? 'Getting ready…' : 'Let’s squish & snap! ♡'}</button>
+          <button className="big-snap" disabled={!ready || busy || (!!illustrated && preparedFrame?.definition.id !== illustrated.id)} onClick={mode === 'single' ? takePhoto : takeStrip}>{busy ? 'Getting ready…' : 'Let’s squish & snap! ♡'}</button>
         </aside>
       </section>
       <section className="gallery-section">
@@ -386,3 +485,4 @@ export default function App() {
     </main>
   );
 }
+
