@@ -27,6 +27,10 @@ function inviteLink(invite: string) {
   url.search = ''; url.hash = 'join=' + invite;
   return url.href;
 }
+// Server time shown on this device's clock, which may be set differently.
+function localTime(serverTime: string, offset: number) {
+  return new Date(Date.parse(serverTime) - offset).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
 function message(error: unknown) {
   const msg = error instanceof Error ? error.message : String((error as {message?: string})?.message ?? error);
   return msg.includes('Anonymous sign-ins are disabled') ? 'Anonymous sign-ins are not enabled in Supabase yet.' : msg;
@@ -400,7 +404,9 @@ export function TogetherPanel(props: Props) {
       {room.invite && room.phase === 'lobby' && <div className="together-invite"><label htmlFor="room-link">Your private invitation</label><div className="together-inline">
         <input id="room-link" readOnly value={inviteLink(room.invite)} onFocus={e => e.target.select()} />
         <button type="button" onClick={() => void copy()}>Copy link</button>
-      </div></div>}
+      </div>
+        {!room.guest_joined && <p className="together-hint">Your friend has until {localTime(room.expires_at, offsetRef.current)} to join. After that, you’ll need to create a new room.</p>}
+      </div>}
       <div className="together-people">
         {[{ name: 'Person A', detail: 'Host', joined: true, ready: room.host_ready, count: room.host_photos }, { name: 'Person B', detail: 'Guest', joined: room.guest_joined, ready: room.guest_ready, count: room.guest_photos }].map(person =>
           <div key={person.name} className={person.joined ? 'together-person joined' : 'together-person'}>
