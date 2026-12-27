@@ -73,19 +73,47 @@ function userId(request: IncomingMessage): string | null {
   catch { return null; }
 }
 
-async function readBody(request: IncomingMessage) {
-  let text = '';
-  request.setEncoding('utf8');
-  for await (const chunk of request) text += chunk;
-  return text ? JSON.parse(text) : {};
+// Sign-in is simulated, so only this computer's own pages may use the stand-in.
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]', '::1'];
+const LOOPBACK_ADDRESSES = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
+const MAX_BODY = 1_000_000; // Bytes; the SQL caps a photo at 320,000 characters.
+
+function refusal(request: IncomingMessage): Reply | null {
+  const { host = '', origin, 'content-type': type = '' } = request.headers;
+  let local = LOOPBACK_ADDRESSES.includes(request.socket.remoteAddress ?? '');
+  try {
+    local &&= LOOPBACK_HOSTS.includes(new URL(`http://${host}`).hostname);
+    local &&= origin === undefined || new URL(origin).host === host;
+  } catch { local = false; }
+  if (!local) return [403, { message: 'The local stand-in only answers its own pages on this computer.' }];
+  if (request.method !== 'POST') return [405, { message: 'Use POST.' }];
+  if (!/^application\/json\s*(;|$)/i.test(type)) return [415, { message: 'Send JSON.' }];
+  return null;
+}
+
+async function readBody(request: IncomingMessage): Promise<string | null> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > MAX_BODY) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 function supabaseStandIn(): Plugin {
   return {
     name: 'squish-local-supabase',
     apply: 'serve',
+    configResolved({ server: { host } }) {
+      if (host && !(typeof host === 'string' && LOOPBACK_HOSTS.includes(host))) {
+        throw new Error('dev:together has simulated sign-in, so it only runs on localhost. Remove the host option.');
+      }
+    },
     async configureServer(server) {
       const db = await createDatabase();
+      server.httpServer?.once('close', () => void db.close());
 
       // One database connection is shared, so requests take turns.
       let queue: Promise<unknown> = Promise.resolve();
@@ -96,8 +124,12 @@ function supabaseStandIn(): Plugin {
       }
 
       async function answer(request: IncomingMessage): Promise<Reply> {
+        const refused = refusal(request);
+        if (refused) return refused;
         const { pathname } = new URL(request.url!, 'http://localhost');
-        const body = await readBody(request);
+        const text = await readBody(request);
+        if (text === null) return [413, { message: 'Too large.' }];
+        const body = text ? JSON.parse(text) : {};
         if (pathname === '/auth/v1/signup') return [200, session(randomUUID())];
         if (pathname === '/auth/v1/token') return [200, session(body.refresh_token)];
         const name = pathname.match(/^\/rest\/v1\/rpc\/(squish_\w+)$/)?.[1];
