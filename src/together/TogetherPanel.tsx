@@ -92,10 +92,11 @@ export function TogetherPanel(props: Props) {
         (sample.room.attempt === previous.attempt && Date.parse(previous.server_now) > Date.parse(sample.room.server_now)))) return;
     const next = sample.room;
     // Large uploads are asymmetric transfers, not usable clock samples.
-    // Prefer low-latency clock observations; refresh the window periodically.
+    // Prefer low-latency clock observations; refresh the window periodically,
+    // but not mid-capture, when an upload can be slowing the polls down too.
     const now = performance.now();
     if (sample.offset !== undefined && sample.rtt !== undefined && (
-        fresh || now - clockBestRef.current.measuredAt > 15000 || sample.rtt < clockBestRef.current.rtt)) {
+        fresh || (next.phase !== 'capturing' && now - clockBestRef.current.measuredAt > 15000) || sample.rtt < clockBestRef.current.rtt)) {
       offsetRef.current = sample.offset;
       clockBestRef.current = { rtt: sample.rtt, measuredAt: now };
     }
