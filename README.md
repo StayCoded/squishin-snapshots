@@ -30,4 +30,5 @@ Browsers only allow the camera on `https://` pages or on `localhost`, so opening
 
 See [the setup and two-device testing guide](docs/squish-together-setup.md).
 Multiplayer is opt-in and remains disabled until Supabase is configured;
-solo photography requires no backend.
+solo photography requires no backend. To try it in two windows on one computer
+without Supabase, run `npm run dev:together`.
