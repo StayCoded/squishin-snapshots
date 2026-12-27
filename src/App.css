@@ -103,6 +103,36 @@ footer{text-align:center;padding:35px 0 4px;color:#b69bb2;font-size:10px}footer 
 .capture-error{font-size:12px;color:#a64e70;margin:8px 0 0}
 .photo-item.strip img{aspect-ratio:auto;max-height:550px}
 
+/* Squish Together uses the same camera, controls, and galleries. */
+.booth-mode{display:flex;gap:8px;max-width:440px;margin:0 auto 20px;background:#fff;border:1px solid #f0dce9;padding:5px;border-radius:14px}
+.booth-mode button{flex:1;border:0;background:transparent;border-radius:10px;padding:10px 8px;font:800 13px Nunito,sans-serif;color:#91728d}
+.booth-mode .selected{background:linear-gradient(110deg,#fbe1f0,#ede1fc);color:#8b5087}
+.together-card{padding:16px;background:#fff9fd;border:1px solid #f0dce9;border-radius:14px;margin:15px 0 0;display:grid;gap:12px}
+.together-heading{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.together-card h2{font:900 19px Nunito,sans-serif;color:#745b75;margin:0 0 4px}
+.together-card h2 span{color:#e290bb}
+.together-card p{font-size:12px;line-height:1.5;color:#967b92;margin:0}
+.together-role{flex-shrink:0;border-radius:9px;padding:6px 9px;background:#f0e5fa;color:#895f99;font:800 11px Nunito,sans-serif}
+.together-lobby{display:grid;gap:12px}
+.together-card label{color:#745b75;font:800 12px Nunito,sans-serif;display:grid;gap:5px}
+.together-inline{display:flex;gap:6px;align-items:stretch;margin-top:4px}
+.together-inline input,.together-config select{min-width:0;width:100%;padding:9px;border:1px solid #e9d5e7;border-radius:9px;background:#fff;font:400 12px 'DM Sans',sans-serif;color:#624a61}
+.together-inline button,.together-leave{border:0;border-radius:9px;padding:8px 10px;background:#f1e2f1;color:#92618d;font:800 12px Nunito,sans-serif;white-space:nowrap}
+.together-primary{border:0;border-radius:10px;background:linear-gradient(110deg,#e991c1,#bba7ed);padding:12px;color:white;font:900 13px Nunito,sans-serif;box-shadow:0 3px 9px #d6a4d333}
+.together-people,.together-config,.together-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.together-person{background:#fff;border:1px dashed #e0c9dd;border-radius:12px;padding:12px;display:grid;gap:3px;text-align:center;color:#937b90}
+.together-person.joined{border-style:solid;background:#fdf0f9}
+.together-person strong{font:900 14px Nunito,sans-serif;color:#936d8d}
+.together-person small,.together-person span{font-size:11px}
+.together-actions .together-primary:only-child{grid-column:1/-1}
+.together-card .capture-error{color:#a64e70;font-weight:600}
+.together-card .together-hint{font-size:11px;color:#91748b}
+.together-result{display:grid;gap:10px;justify-items:center}
+.together-result img{max-width:100%;max-height:530px;object-fit:contain;display:block}
+.together-result button{width:100%}
+.together-leave{background:#f8ebf3;color:#9b658b;white-space:normal}
+@media(max-width:460px){.together-config{grid-template-columns:1fr}.together-card{padding:12px}.booth-mode{margin-bottom:13px}}
+
 /* Illustrated viewfinder uses the exact opening ratio; the overlay buttons
    are hit targets for text drawn on the same canvas as the artwork. */
 .illustrated-viewfinder{box-sizing:content-box}
