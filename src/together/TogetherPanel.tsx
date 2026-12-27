@@ -31,6 +31,15 @@ function message(error: unknown) {
   const msg = error instanceof Error ? error.message : String((error as {message?: string})?.message ?? error);
   return msg.includes('Anonymous sign-ins are disabled') ? 'Anonymous sign-ins are not enabled in Supabase yet.' : msg;
 }
+// Tabs of one browser share a guest identity. The tab taking the photos holds a
+// lock, which the browser releases if that tab is closed or reloaded.
+const captureLock = (roomId: string) => 'squish-capture:' + roomId;
+async function anotherTabIsCapturing(roomId: string) {
+  try {
+    const { held } = await navigator.locks.query();
+    return !!held?.some(lock => lock.name === captureLock(roomId));
+  } catch { return false; } // Older browsers have no Web Locks.
+}
 interface Props {
   cameraReady: boolean;
   capture: (frame: PreparedFrame | null, slot: number) => HTMLCanvasElement | null;
@@ -138,6 +147,16 @@ export function TogetherPanel(props: Props) {
   }, []);
   useEffect(() => { propsRef.current.onLock(armed || room?.phase === 'capturing'); }, [armed, room?.phase]);
 
+  // Keep the lock after this tab's last photo, until the partner has finished too.
+  const holdsCapture = armed || (room?.phase === 'capturing' && nextRound > 0);
+  useEffect(() => {
+    if (!room?.id || !holdsCapture || !navigator.locks) return;
+    let release = () => {};
+    const done = new Promise<void>(resolve => { release = resolve; });
+    void navigator.locks.request(captureLock(room.id), { mode: 'shared' }, () => done).catch(() => {});
+    return release;
+  }, [room?.id, holdsCapture]);
+
   const frameDefinition = ILLUSTRATED_FRAMES.find(frame => frame.id === room?.frame);
   const frameReady = !frameDefinition || prepared?.definition.id === frameDefinition.id;
   useEffect(() => {
@@ -226,7 +245,15 @@ export function TogetherPanel(props: Props) {
     captureIdRef.current = key;
     const current = room;
     if (!armedRef.current || document.hidden) {
-      failCapture(current, 'This tab did not consent to the capture. Ask the host to start another strip.');
+      const wasArmed = armedRef.current;
+      void (async () => {
+        // An extra tab must not end the capture that Ready was pressed for in another one.
+        if (!wasArmed && await anotherTabIsCapturing(id)) {
+          if (roomRef.current?.id === id && roomRef.current.attempt === attempt) setNotice('Your photos are being taken in another tab. Keep that tab visible.');
+          return;
+        }
+        failCapture(current, 'This tab did not consent to the capture. Ask the host to start another strip.');
+      })();
       return;
     }
     let stopped = false, round = 0;
