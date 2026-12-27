@@ -73,6 +73,21 @@ and a separate incognito window (or two separate browser profiles) to emulate
 two people. Two regular tabs may share the same guest identity. Real devices
 should use the deployed HTTPS site for camera permissions.
 
+### Without a Supabase project
+
+To try it on one computer without an account or an `.env.local` file, run:
+
+```sh
+npm run dev:together
+```
+
+Create a room in a normal window, then open the invite link in an incognito
+window. Keep both windows visible side by side. The rooms use the real SQL from
+`supabase/01-together.sql` in a temporary local database, but guest sign-in is
+simulated and the scheduled cleanup does not run. Ctrl+C clears everything.
+Separate devices still need Supabase. The script is
+[tests/squish-local.ts](../tests/squish-local.ts).
+
 ## 4. Take the first shared strip
 
 1. Person A creates a private room and copies the generated invite link.
