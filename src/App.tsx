@@ -65,12 +65,13 @@ export default function App() {
   const [together, setTogether] = useState(() => !!initialInvite());
   const [togetherActive, setTogetherActive] = useState(false);
   const [togetherLocked, setTogetherLocked] = useState(false);
+  const [sharedOpening, setSharedOpening] = useState<{ frame: PreparedFrame; slot: number } | null>(null);
   const controlsLocked = busy || togetherLocked;
   const [mode, setMode] = useState<Mode>('single');
   const [clock, setClock] = useState(() => new Date());
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const activeFrame = !together && preparedFrame?.definition.id === illustrated?.id ? preparedFrame : null;
-  const slot = Math.min(stripCount, 3);
+  const activeFrame = together ? sharedOpening?.frame ?? null : preparedFrame?.definition.id === illustrated?.id ? preparedFrame : null;
+  const slot = together ? sharedOpening?.slot ?? 0 : Math.min(stripCount, 3);
   const opening = activeFrame?.definition.windows[slot];
   const safeArea = activeFrame?.safeAreas[slot];
   const measureContext = useMemo(() => getContext(document.createElement('canvas')), []);
@@ -88,6 +89,7 @@ export default function App() {
   }, []);
   useEffect(() => {
     let active = true;
+    let removeListeners = () => {};
     async function startCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -98,14 +100,30 @@ export default function App() {
         streamRef.current = stream;
         const video = videoRef.current;
         if (!video) return;
+        const track = stream.getVideoTracks()[0];
+        const update = () => {
+          if (!active) return;
+          const available = track?.readyState === 'live' && !track.muted && video.readyState >= 2 && !video.paused;
+          setReady(available);
+          setError(available ? '' : track?.readyState === 'ended'
+            ? 'Camera disconnected. Reconnect it and refresh to start again.'
+            : 'Camera interrupted. Check that your camera is available.');
+        };
+        for (const event of ['ended', 'mute', 'unmute']) track?.addEventListener(event, update);
+        for (const event of ['playing', 'pause', 'waiting', 'emptied']) video.addEventListener(event, update);
+        removeListeners = () => {
+          for (const event of ['ended', 'mute', 'unmute']) track?.removeEventListener(event, update);
+          for (const event of ['playing', 'pause', 'waiting', 'emptied']) video.removeEventListener(event, update);
+        };
         video.srcObject = stream;
         await video.play();
-        setReady(true);
+        update();
       } catch (err) { if (active) setError(cameraErrorMessage(err)); }
     }
     startCamera();
     return () => {
       active = false;
+      removeListeners();
       streamRef.current?.getTracks().forEach(track => track.stop());
     };
   }, []);
@@ -187,11 +205,12 @@ export default function App() {
     const y = Math.max(2, Math.min(98, ((event.clientY - rect.top - view.clientTop) / view.clientHeight) * 100));
     setOverlays(items => items.map(item => item.id === draggingId ? { ...item, x, y } : item));
   }
-  function captureCanvas(preview = false, captureSlot = slot): HTMLCanvasElement | null {
+  function captureCanvas(preview = false, captureSlot = slot, captureFrame = activeFrame): HTMLCanvasElement | null {
     const video = videoRef.current;
-    if (!video || video.readyState < 2) return null;
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!video || video.readyState < 2 || video.paused || track?.readyState !== 'live' || track.muted) return null;
     const canvas = document.createElement('canvas');
-    const target = activeFrame?.definition.windows[captureSlot];
+    const target = captureFrame?.definition.windows[captureSlot];
     const aspect = target ? target[2] / target[3] : 4 / 3;
     const cropWidth = Math.min(video.videoWidth, video.videoHeight * aspect);
     const cropHeight = cropWidth / aspect;
@@ -204,7 +223,7 @@ export default function App() {
     ctx.restore();
     applyFilter(ctx, filter);
     const takenAt = new Date().toLocaleString();
-    drawOverlays(ctx, overlaysRef.current.map(item => item.kind === 'timestamp' ? { ...item, content: takenAt } : item), activeFrame?.safeAreas[captureSlot]);
+    drawOverlays(ctx, overlaysRef.current.map(item => item.kind === 'timestamp' ? { ...item, content: takenAt } : item), captureFrame?.safeAreas[captureSlot]);
     if (!illustrated && !together) drawBorder(ctx, border);
     return canvas;
   }
@@ -361,7 +380,7 @@ export default function App() {
             <button className="capture-button" onClick={takePhoto} disabled={!ready || busy || !!illustrated}>◎ <span>Take photo</span></button>
             <button className="strip-button" onClick={takeStrip} disabled={!ready || busy || (!!illustrated && preparedFrame?.definition.id !== illustrated.id)}>▤ <span>4-shot strip</span></button>
           </div>}
-          {together && <TogetherPanel cameraReady={ready} capture={() => captureCanvas()} onCountdown={setCountdown}
+          {together && <TogetherPanel cameraReady={ready} capture={(frame, index) => captureCanvas(false, index, frame)} onOpening={setSharedOpening} onCountdown={setCountdown}
             onSaved={src => setShots(current => [{ id: newId(), src, created: new Date(), strip: true, together: true }, ...current])}
             onActive={setTogetherActive} onLock={setTogetherLocked} />}
           {!together && captureError && <p className="capture-error" role="alert">{captureError}</p>}

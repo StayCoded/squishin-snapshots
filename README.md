@@ -23,8 +23,8 @@ Browsers only allow the camera on `https://` pages or on `localhost`, so opening
 
 ## Good to know
 
-- Photos stay in the browser session and are never uploaded. Refreshing the page clears them, so save the ones you like.
-- GIFs, draggable stickers and saved galleries are not included yet.
+- Solo photos stay in your browser session and are never uploaded. Squish Together uploads captured photos temporarily to Supabase for your two-person room; access ends when you take another strip, close the room, or the session expires (up to one hour after it ends). Save the strips you like before refreshing.
+- GIFs and persistent saved galleries are not included yet. Stickers and timestamps can be dragged and resized.
 
 ## Squish Together (multiplayer beta)
 

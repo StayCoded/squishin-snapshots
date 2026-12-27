@@ -15,7 +15,7 @@ This is a hobby-project beta, not a public production rollout.
 3. Open **SQL Editor → New query**. Open the repository file
    [supabase/01-together.sql](../supabase/01-together.sql), copy its entire
    contents into the editor, and click **Run**. It creates a private schema
-   and membership-checked functions, not public photo tables.
+   and membership-checked functions, not public photo tables. **If you already ran the older version, rerun the complete updated 01 file before enabling the updated frontend.** It upgrades the room schema and RPC signatures in place. Keep the beta disabled during migration because the older frontend is not compatible with the new RPCs.
 4. Open another new SQL query and run the entire
    [supabase/02-cleanup.sql](../supabase/02-cleanup.sql) file. If the pg_cron
    extension needs enabling, use **Integrations → Cron** (or Database →
@@ -100,7 +100,9 @@ Separate devices still need Supabase. The script is
    presses Start countdown. A seven-second lead and server timestamps keep the
    cameras approximately in sync, with a second capture five seconds later in
    four-photo mode. Keep the tab visible and camera enabled throughout.
-6. Both receive the completed strip. Download it before closing the room.
+6. Both receive the completed strip. Download it before closing the room or
+   choosing **Take another strip** (host only). Taking another clears the
+   temporary shared photos, retains the invite and requires both Ready again.
    Closing deletes the temporary shared photos for both users; already saved
    files and snapshots in either browser's local gallery are unaffected.
 
@@ -133,17 +135,21 @@ Supabase guide: https://supabase.com/docs/guides/auth/auth-captcha
 - Photos are small JPEGs capped at 320,000 characters each in a private database
   table, not public object-storage URLs. The server accepts at most two
   captures per person, enforces a two-minute start/upload window, and expires
-  rooms at 24 hours. A ten-minute Cron job deletes expired data physically.
+  unjoined rooms after 15 minutes, joined waiting rooms after one hour, and
+  finished, failed or timed-out rooms within one hour of the session ending.
+  A ten-minute Cron job deletes expired data physically.
   The server denies reads immediately at expiry; backup/log retention is a
   separate provider setting. Anonymous identities are retained by Supabase;
   review its cleanup guidance before a wider launch.
-- Creation is limited to three rooms per anonymous identity per ten minutes and
+- Creation is limited to ten rooms per anonymous identity per ten minutes and
   100 simultaneous unexpired rooms project-wide. These are hobby beta safeguards,
   not a complete production abuse-prevention system; use CAPTCHA for public use.
 - State polling is deliberately simple (about once per second while in a room);
   server clock estimates make capture approximate rather than frame-perfect.
-  A new tab, missed countdown, camera failure, or disconnect requires a new
-  room; there is no saved-room recovery or live video in version one.
+  Interrupted captures are reported to the partner and the host can retry in
+  the same room with fresh Ready consent. This does not provide live video or
+  saved-room recovery after a reload. Illustrated shared captures use the
+  individual opening and safe area for each person.
 - Run `npm test` for PostgreSQL access-control, consent, upload and expiry
   regression tests using PGlite. The hosted Supabase instance and its Cron job
   still need a real two-device smoke test after setup. Monitor database size

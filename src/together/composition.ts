@@ -46,7 +46,7 @@ async function decodePhoto(photo: SharedPhoto): Promise<HTMLCanvasElement> {
   img.src = photo.jpeg;
   await img.decode();
   if (!img.naturalWidth || !img.naturalHeight || img.naturalWidth > 1600 || img.naturalHeight > 1600) throw new Error('Invalid photo size.');
-  return canvasAtSize(img, 640, 480);
+  return canvasAtSize(img, img.naturalWidth, img.naturalHeight);
 }
 
 export async function composeTogether(layout: Layout, frame: string, photos: SharedPhoto[]): Promise<string> {
@@ -74,8 +74,9 @@ export async function composeTogether(layout: Layout, frame: string, photos: Sha
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const border = BORDERS.some(f => f.value === frame) ? frame as BorderStyle : 'none';
     images.forEach((image, index) => {
-      drawBorder(context(image), border);
-      ctx.drawImage(image, margin + (index % cols) * (w + gap), margin + Math.floor(index / cols) * (h + gap));
+      const normalized = canvasAtSize(image, w, h);
+      drawBorder(context(normalized), border);
+      ctx.drawImage(normalized, margin + (index % cols) * (w + gap), margin + Math.floor(index / cols) * (h + gap));
     });
     ctx.fillStyle = frame === 'film' ? '#fff' : '#b66e9d';
     ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center';
